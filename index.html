@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="fr" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorat</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bs-primary: #7c3aed; /* Violet moderne */
+    --bs-primary-rgb: 124, 58, 237;
+    --sidebar-bg: #1e293b;
+    --sidebar-text: #94a3b8;
+    --sidebar-hover: #334155;
+  }
+  
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background-color: #f8fafc;
+    overflow-x: hidden;
+  }
+
+  /* Sidebar Layout */
+  .app-wrapper {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  .sidebar {
+    width: 260px;
+    background-color: var(--sidebar-bg);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    height: 100vh;
+    z-index: 1000;
+    transition: transform 0.3s ease;
+  }
+
+  .sidebar-brand {
+    padding: 1.5rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: white;
+    text-decoration: none;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .sidebar-brand i {
+    color: var(--bs-primary);
+    font-size: 1.5rem;
+  }
+
+  .sidebar-nav {
+    padding: 1rem 0;
+    flex-grow: 1;
+    overflow-y: auto;
+  }
+
+  .nav-link-sidebar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.8rem 1.5rem;
+    color: var(--sidebar-text);
+    text-decoration: none;
+    font-size: 0.95rem;
+    font-weight: 500;
+    transition: 0.2s;
+    border-left: 3px solid transparent;
+    cursor: pointer;
+  }
+
+  .nav-link-sidebar:hover {
+    color: white;
+    background-color: var(--sidebar-hover);
+  }
+
+  .nav-link-sidebar.active {
+    color: white;
+    background-color: rgba(124, 58, 237, 0.1);
+    border-left-color: var(--bs-primary);
+  }
+
+  .nav-link-sidebar i {
+    font-size: 1.1rem;
+  }
+
+  /* Main Content */
+  .main-content {
+    flex-grow: 1;
+    margin-left: 260px;
+    padding: 2rem;
+    min-height: 100vh;
+  }
+
+  /* Mobile */
+  @media (max-width: 991px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.show { transform: translateX(0); }
+    .main-content { margin-left: 0; padding: 1rem; }
+  }
+
+  /* Cards */
+  .dashboard-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 1rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+    padding: 1.5rem;
+    height: 100%;
+  }
+
+  .stat-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    background: rgba(124, 58, 237, 0.1);
+    color: var(--bs-primary);
+    margin-bottom: 1rem;
+  }
+
+  /* Session Cards */
+  .session-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    background: white;
+    transition: 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .session-card:hover {
+    box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    border-color: var(--bs-primary);
+  }
+
+  .session-date {
+    text-align: center;
+    min-width: 70px;
+    padding-right: 1.5rem;
+    border-right: 1px solid #e2e8f0;
+  }
+
+  .session-date .day {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--bs-primary);
+    line-height: 1;
+  }
+
+  .session-date .month {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    color: #64748b;
+    font-weight: 600;
+  }
+
+  .session-info {
+    flex-grow: 1;
+  }
+
+  .session-info h5 {
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+    font-size: 1.05rem;
+  }
+
+  .session-meta {
+    font-size: 0.85rem;
+    color: #64748b;
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .session-meta span {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .view-section { display: none; }
+  .view-section.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+  .admin-badge {
+    display: inline-flex; align-items: center; gap: .35rem;
+    background: rgba(16, 185, 129, 0.1); color: #059669;
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    padding: .2rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-wrapper">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <a href="#" class="sidebar-brand" data-view="seances">
+      <i class="bi bi-mortarboard-fill"></i>
+      <span>Tutorat</span>
+    </a>
+    <div class="sidebar-nav">
+      <a class="nav-link-sidebar active" data-view="seances">
+        <i class="bi bi-calendar-event"></i> Séances
+      </a>
+      <a class="nav-link-sidebar" data-view="tuteurs">
+        <i class="bi bi-people"></i> Répétiteurs
+      </a>
+      <a class="nav-link-sidebar" data-view="schedule">
+        <i class="bi bi-file-earmark-pdf"></i> Emploi du temps
+      </a>
+      <a class="nav-link-sidebar" data-view="admin" id="nav-admin" hidden>
+        <i class="bi bi-shield-lock"></i> Administration
+      </a>
+      <a class="nav-link-sidebar" data-view="settings">
+        <i class="bi bi-gear"></i> Paramètres
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+    <!-- TOP BAR -->
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom d-lg-none">
+      <h4 class="mb-0 fw-bold">Tutorat</h4>
+      <button class="btn btn-outline-secondary btn-sm" id="menuToggle"><i class="bi bi-list"></i></button>
+    </div>
+
+    <!-- ================= VUE SÉANCES (PUBLIC / ÉTUDIANT) ================= -->
+    <section class="view-section active" id="view-seances">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+          <h2 class="fw-bold mb-1">Séances de répétition</h2>
+          <p class="text-muted mb-0">Consultez les prochaines séances et rejoignez la réunion.</p>
+        </div>
+      </div>
+      <div class="row" id="seancesList">
+        <div class="col-12 text-center py-5 text-muted">
+          <i class="bi bi-hourglass-split fs-1 d-block mb-2"></i>
+          Chargement des séances...
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VUE RÉPÉTITEURS (PUBLIC) ================= -->
+    <section class="view-section" id="view-tuteurs">
+      <h2 class="fw-bold mb-4">Nos Répétiteurs</h2>
+      <div class="row g-3" id="tuteursList"></div>
+    </section>
+
+    <!-- ================= VUE EMPLOI DU TEMPS ================= -->
+    <section class="view-section" id="view-schedule">
+      <h2 class="fw-bold mb-4">Emploi du temps</h2>
+      <div class="dashboard-card" id="scheduleContainer">
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-file-earmark-x fs-1 d-block mb-2"></i>
+          Aucun emploi du temps disponible.
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VUE ADMINISTRATION ================= -->
+    <section class="view-section" id="view-admin">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+          <h2 class="fw-bold mb-1">Tableau de bord</h2>
+          <p class="text-muted mb-0">Vue d'ensemble du programme de tutorat.</p>
+        </div>
+        <span class="admin-badge"><i class="bi bi-check-circle-fill"></i> Administrateur</span>
+      </div>
+
+      <!-- Graphique -->
+      <div class="dashboard-card mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>Évolution des présences par matière</h5>
+        <canvas id="presenceChart" height="80"></canvas>
+      </div>
+
+      <!-- Formulaire Créer Séance -->
+      <div class="dashboard-card mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle me-2 text-primary"></i>Créer une séance</h5>
+        <form id="createSeanceForm">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small">Titre de la séance</label>
+              <input type="text" class="form-control" id="s_titre" required placeholder="Ex: Révision Analyse - TD 3">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Matière</label>
+              <select class="form-select" id="s_matiere" required></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Répétiteur</label>
+              <select class="form-select" id="s_tuteur" required></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Date</label>
+              <input type="date" class="form-control" id="s_date" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Heure de début</label>
+              <input type="time" class="form-control" id="s_debut" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Heure de fin</label>
+              <input type="time" class="form-control" id="s_fin" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label small">Lien Google Meet / Zoom</label>
+              <input type="url" class="form-control" id="s_lien" required placeholder="https://meet.google.com/...">
+            </div>
+            <div class="col-12">
+              <label class="form-label small">Description (facultatif)</label>
+              <textarea class="form-control" id="s_desc" rows="2"></textarea>
+            </div>
+            <div class="col-12 text-end">
+              <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i> Créer la séance</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Formulaire Ajouter Tuteur -->
+      <div class="dashboard-card">
+        <h5 class="fw-bold mb-3"><i class="bi bi-person-plus me-2 text-primary"></i>Ajouter un répétiteur</h5>
+        <form id="addTuteurForm">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small">Nom complet</label>
+              <input type="text" class="form-control" id="t_nom" required placeholder="Prénom Nom">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small">Niveau</label>
+              <select class="form-select" id="t_niveau" required>
+                <option value="L2">L2</option>
+                <option value="L3">L3</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small">Matières</label>
+              <div class="d-flex gap-3 flex-wrap" id="t_matieres_container"></div>
+            </div>
+            <div class="col-12 text-end">
+              <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i> Ajouter le répétiteur</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= VUE PARAMÈTRES ================= -->
+    <section class="view-section" id="view-settings">
+      <h2 class="fw-bold mb-4">Paramètres</h2>
+      
+      <div class="dashboard-card mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-palette me-2 text-primary"></i>Apparence</h5>
+        <label class="form-label small text-muted">Thème</label>
+        <select class="form-select w-auto" id="themeSelect">
+          <option value="light">Clair</option>
+          <option value="dark">Sombre</option>
+        </select>
+      </div>
+
+      <div class="dashboard-card" id="accessCard">
+        <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock me-2 text-primary"></i>Accès Administrateur</h5>
+        <p class="text-muted small mb-3">Entrez le code secret pour gérer la plateforme.</p>
+        <div class="row g-2">
+          <div class="col-md-8">
+            <input type="password" class="form-control" id="adminCode" placeholder="Code d'accès">
+          </div>
+          <div class="col-md-4">
+            <button class="btn btn-primary w-100" id="adminUnlockBtn">Déverrouiller</button>
+          </div>
+        </div>
+        <div class="small text-danger mt-2" id="adminMsg"></div>
+      </div>
+
+      <div class="dashboard-card" id="adminLockCard" hidden>
+        <h5 class="fw-bold mb-3 text-success"><i class="bi bi-shield-check me-2"></i>Session Administrateur</h5>
+        <p class="mb-3">Vous êtes connecté en tant qu'administrateur.</p>
+        <button class="btn btn-outline-danger" id="adminLockBtn"><i class="bi bi-box-arrow-right me-1"></i> Se déconnecter</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- MODAL REJOINDRE SÉANCE -->
+<div class="modal fade" id="joinModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Rejoindre la séance</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small">Veuillez entrer votre prénom pour confirmer votre présence et accéder au lien.</p>
+        <input type="text" class="form-control mb-3" id="joinName" placeholder="Votre prénom" required>
+        <div class="small text-danger" id="joinError"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="button" class="btn btn-primary" id="joinConfirmBtn">Rejoindre la réunion</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(function() {
+  // =====================================================================
+  // ⚠️ REMPLACEZ CETTE LIGNE PAR L'URL DE VOTRE BACKEND RENDER ⚠️
+  // =====================================================================
+  const API_URL = 'https://tutorat-backend-g8se.onrender.com'; 
+
+  let currentView = 'seances';
+  let adminToken = sessionStorage.getItem('tutorat_token');
+  let chartInstance = null;
+
+  // Utilitaires
+  const $ = id => document.getElementById(id);
+  const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+  // Navigation
+  function switchView(view) {
+    currentView = view;
+    document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-link-sidebar').forEach(v => v.classList.remove('active'));
+    
+    const section = $('view-' + view);
+    if(section) section.classList.add('active');
+    
+    const navLink = document.querySelector(`.nav-link-sidebar[data-view="${view}"]`);
+    if(navLink) navLink.classList.add('active');
+
+    // Fermer menu mobile
+    $('sidebar').classList.remove('show');
+
+    // Charger les données selon la vue
+    if (view === 'seances') loadSeances();
+    if (view === 'tuteurs') loadTuteurs();
+    if (view === 'schedule') loadSchedule();
+    if (view === 'admin') loadAdminDashboard();
+  }
+
+  // Thème
+  function initTheme() {
+    const saved = localStorage.getItem('tutorat_theme') || 'light';
+    document.documentElement.setAttribute('data-bs-theme', saved);
+    $('themeSelect').value = saved;
+    $('themeSelect').addEventListener('change', e => {
+      document.documentElement.setAttribute('data-bs-theme', e.target.value);
+      localStorage.setItem('tutorat_theme', e.target.value);
+    });
+  }
+
+  // ADMIN
+  function updateAdminUI() {
+    const isAdmin = !!adminToken;
+    $('nav-admin').hidden = !isAdmin;
+    $('accessCard').hidden = isAdmin;
+    $('adminLockCard').hidden = !isAdmin;
+    
+    if (!isAdmin && currentView === 'admin') switchView('seances');
+  }
+
+  $('adminUnlockBtn').addEventListener('click', async () => {
+    const code = $('adminCode').value;
+    $('adminMsg').textContent = 'Vérification...';
+    try {
+      const res = await fetch(`${API_URL}/api/admin/stats-presences`, {
+        headers: { 'Authorization': `Bearer ${code}` }
+      });
+      if (res.ok) {
+        adminToken = code;
+        sessionStorage.setItem('tutorat_token', code);
+        $('adminCode').value = '';
+        $('adminMsg').textContent = '';
+        updateAdminUI();
+        switchView('admin');
+      } else {
+        $('adminMsg').textContent = 'Code incorrect.';
+      }
+    } catch(e) {
+      $('adminMsg').textContent = 'Erreur de connexion au serveur.';
+    }
+  });
+
+  $('adminLockBtn').addEventListener('click', () => {
+    adminToken = null;
+    sessionStorage.removeItem('tutorat_token');
+    updateAdminUI();
+    switchView('settings');
+  });
+
+  // CHARGER SÉANCES (Étudiant)
+  async function loadSeances() {
+    const list = $('seancesList');
+    list.innerHTML = '<div class="col-12 text-center py-5 text-muted"><i class="bi bi-arrow-repeat fs-1 d-block mb-2"></i>Chargement...</div>';
+    try {
+      const res = await fetch(`${API_URL}/api/seances`);
+      const data = await res.json();
+      if (!data.length) {
+        list.innerHTML = '<div class="col-12 text-center py-5 text-muted"><i class="bi bi-calendar-x fs-1 d-block mb-2"></i>Aucune séance prévue.</div>';
+        return;
+      }
+      list.innerHTML = data.map(s => {
+        const d = new Date(s.date_seance);
+        const day = d.getDate().toString().padStart(2, '0');
+        const month = d.toLocaleString('fr', { month: 'short' }).replace('.', '');
+        return `
+          <div class="col-12 col-lg-6">
+            <div class="session-card">
+              <div class="session-date">
+                <div class="day">${day}</div>
+                <div class="month">${month}</div>
+              </div>
+              <div class="session-info">
+                <h5>${escapeHtml(s.titre)}</h5>
+                <div class="session-meta mb-2">
+                  <span><i class="bi bi-book"></i> ${escapeHtml(s.matieres.nom)}</span>
+                  <span><i class="bi bi-person"></i> ${escapeHtml(s.tuteurs.nom_complet)}</span>
+                  <span><i class="bi bi-clock"></i> ${s.heure_debut.substring(0,5)} - ${s.heure_fin.substring(0,5)}</span>
+                </div>
+                ${s.description ? `<p class="small text-muted mb-0">${escapeHtml(s.description)}</p>` : ''}
+              </div>
+              <div>
+                <button class="btn btn-primary btn-sm rounded-pill px-3" onclick="openJoinModal(${s.id})"><i class="bi bi-camera-video me-1"></i> Rejoindre</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    } catch(e) {
+      list.innerHTML = '<div class="col-12 text-center py-5 text-danger">Erreur de chargement des séances.</div>';
+    }
+  }
+
+  // REJOINDRE UNE SÉANCE
+  let currentSeanceId = null;
+  const joinModalEl = $('joinModal');
+  const joinModal = new bootstrap.Modal(joinModalEl);
+
+  window.openJoinModal = function(id) {
+    currentSeanceId = id;
+    $('joinName').value = '';
+    $('joinError').textContent = '';
+    joinModal.show();
+  };
+
+  $('joinConfirmBtn').addEventListener('click', async () => {
+    const prenom = $('joinName').value.trim();
+    if (!prenom) { $('joinError').textContent = 'Le prénom est requis.'; return; }
+    
+    $('joinConfirmBtn').disabled = true;
+    $('joinConfirmBtn').textContent = 'Connexion...';
+    
+    try {
+      const res = await fetch(`${API_URL}/api/seances/${currentSeanceId}/rejoindre`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prenom })
+      });
+      const data = await res.json();
+      
+      if (!res.ok) throw new Error(data.error || 'Erreur');
+      
+      joinModal.hide();
+      window.open(data.lien_meet, '_blank'); // Ouvre le lien Meet
+    } catch(e) {
+      $('joinError').textContent = e.message;
+    } finally {
+      $('joinConfirmBtn').disabled = false;
+      $('joinConfirmBtn').textContent = 'Rejoindre la réunion';
+    }
+  });
+
+  // CHARGER TUTEURS
+  async function loadTuteurs() {
+    const list = $('tuteursList');
+    list.innerHTML = '<div class="col-12 text-center py-5 text-muted">Chargement...</div>';
+    try {
+      const res = await fetch(`${API_URL}/api/tuteurs`);
+      const data = await res.json();
+      list.innerHTML = data.map(t => `
+        <div class="col-md-6 col-lg-4">
+          <div class="dashboard-card text-center">
+            <div class="stat-icon mx-auto"><i class="bi bi-person-badge"></i></div>
+            <h5 class="fw-bold mb-1">${escapeHtml(t.nom_complet)}</h5>
+            <span class="badge bg-secondary mb-3">${escapeHtml(t.niveau)}</span>
+            <div class="small text-muted">
+              ${t.tuteur_matieres.map(tm => escapeHtml(tm.matieres.nom)).join(' · ')}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    } catch(e) { list.innerHTML = '<div class="col-12 text-danger text-center">Erreur.</div>'; }
+  }
+
+  // CHARGER EMPLOI DU TEMPS
+  async function loadSchedule() {
+    const container = $('scheduleContainer');
+    try {
+      const res = await fetch(`${API_URL}/api/emploi-du-temps`);
+      const data = await res.json();
+      if (!data.url) throw new Error();
+      container.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0"><i class="bi bi-file-earmark-pdf text-danger me-2"></i>Document officiel</h5>
+          <a href="${data.url}" download class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1"></i> Télécharger</a>
+        </div>
+        <iframe src="${data.url}#toolbar=0&navpanes=0" style="width:100%; height:70vh; border:none; border-radius:8px;" title="Emploi du temps"></iframe>
+      `;
+    } catch(e) {
+      container.innerHTML = '<div class="text-center py-5 text-muted"><i class="bi bi-file-earmark-x fs-1 d-block mb-2"></i>Aucun emploi du temps.</div>';
+    }
+  }
+
+  // CHARGER DASHBOARD ADMIN (Graphique et formulaires)
+  async function loadAdminDashboard() {
+    if (!adminToken) return;
+    loadAdminForms();
+    
+    // Graphique
+    try {
+      const res = await fetch(`${API_URL}/api/admin/stats-presences`, {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      const data = await res.json();
+      renderChart(data);
+    } catch(e) { console.error(e); }
+  }
+
+  function renderChart(data) {
+    const ctx = $('presenceChart').getContext('2d');
+    if (chartInstance) chartInstance.destroy();
+
+    // Organiser les données par matière
+    const matieres = {};
+    const labels = [];
+    
+    // Trier par date
+    data.sort((a,b) => new Date(a.date_seance) - new Date(b.date_seance));
+
+    data.forEach(s => {
+      const dateStr = new Date(s.date_seance).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+      if (!labels.includes(dateStr)) labels.push(dateStr);
+      
+      const matiereNom = s.matieres.nom;
+      if (!matieres[matiereNom]) matieres[matiereNom] = {};
+      
+      // Si plusieurs séances le même jour pour la même matière, on additionne
+      matieres[matiereNom][dateStr] = (matieres[matiereNom][dateStr] || 0) + s.presences.length;
+    });
+
+    const colors = ['#7c3aed', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'];
+    
+    const datasets = Object.keys(matieres).map((nom, i) => ({
+      label: nom,
+      data: labels.map(l => matieres[nom][l] || 0),
+      borderColor: colors[i % colors.length],
+      backgroundColor: colors[i % colors.length] + '20',
+      tension: 0.4,
+      fill: true
+    }));
+
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom' } },
+        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+      }
+    });
+  }
+
+  async function loadAdminForms() {
+    // Remplir les selects
+    const [resM, resT] = await Promise.all([
+      fetch(`${API_URL}/api/matieres`),
+      fetch(`${API_URL}/api/tuteurs`)
+    ]);
+    const matieres = await resM.json();
+    const tuteurs = await resT.json();
+
+    $('s_matiere').innerHTML = '<option value="">Sélectionner...</option>' + 
+      matieres.map(m => `<option value="${m.id}">${escapeHtml(m.nom)}</option>`).join('');
+    
+    $('s_tuteur').innerHTML = '<option value="">Sélectionner...</option>' + 
+      tuteurs.map(t => `<option value="${t.id}">${escapeHtml(t.nom_complet)}</option>`).join('');
+
+    $('t_matieres_container').innerHTML = matieres.map(m => `
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" value="${m.id}" id="mat_${m.id}">
+        <label class="form-check-label" for="mat_${m.id}">${escapeHtml(m.nom)}</label>
+      </div>
+    `).join('');
+  }
+
+  // SOUMISSION FORMULAIRES
+  $('createSeanceForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const payload = {
+      titre: $('s_titre').value,
+      matiere_id: $('s_matiere').value,
+      tuteur_id: $('s_tuteur').value,
+      date_seance: $('s_date').value,
+      heure_debut: $('s_debut').value,
+      heure_fin: $('s_fin').value,
+      lien_meet: $('s_lien').value,
+      description: $('s_desc').value
+    };
+    try {
+      const res = await fetch(`${API_URL}/api/admin/seances`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error();
+      alert('Séance créée avec succès !');
+      $('createSeanceForm').reset();
+      loadAdminDashboard();
+    } catch(err) { alert('Erreur lors de la création.'); }
+  });
+
+  $('addTuteurForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const matieres = [...document.querySelectorAll('#t_matieres_container input:checked')].map(i => parseInt(i.value));
+    if (!matieres.length) { alert('Sélectionnez au moins une matière.'); return; }
+    
+    const payload = {
+      nom_complet: $('t_nom').value,
+      niveau: $('t_niveau').value,
+      matieres: matieres
+    };
+    try {
+      const res = await fetch(`${API_URL}/api/admin/tuteurs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error();
+      alert('Répétiteur ajouté !');
+      $('addTuteurForm').reset();
+      loadAdminForms();
+    } catch(err) { alert('Erreur lors de l\'ajout.'); }
+  });
+
+  // ÉVÉNEMENTS GLOBAUX
+  document.querySelectorAll('.nav-link-sidebar').forEach(link => {
+    link.addEventListener('click', e => {
+      e.preventDefault();
+      switchView(link.dataset.view);
+    });
+  });
+
+  $('menuToggle').addEventListener('click', () => $('sidebar').classList.toggle('show'));
+
+  // INITIALISATION
+  document.addEventListener('DOMContentLoaded', () => {
+    initTheme();
+    updateAdminUI();
+    switchView('seances');
+  });
+
+})();
+</script>
+</body>
+</html>
