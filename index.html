@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="fr" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorat</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bs-primary: #7c3aed;
+    --bs-primary-rgb: 124, 58, 237;
+    --sidebar-bg: #1e293b;
+    --sidebar-text: #94a3b8;
+    --sidebar-hover: #334155;
+  }
+  body { font-family: system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+  .app-wrapper { display: flex; min-height: 100vh; }
+  .sidebar { width: 260px; background-color: var(--sidebar-bg); color: white; display: flex; flex-direction: column; position: fixed; height: 100vh; z-index: 1000; transition: transform 0.3s ease; }
+  .sidebar-brand { padding: 1.5rem; font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 0.75rem; color: white; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .sidebar-brand i { color: var(--bs-primary); font-size: 1.5rem; }
+  .sidebar-nav { padding: 1rem 0; flex-grow: 1; overflow-y: auto; }
+  .nav-link-sidebar { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 1.5rem; color: var(--sidebar-text); text-decoration: none; font-size: 0.95rem; font-weight: 500; transition: 0.2s; border-left: 3px solid transparent; cursor: pointer; }
+  .nav-link-sidebar:hover { color: white; background-color: var(--sidebar-hover); }
+  .nav-link-sidebar.active { color: white; background-color: rgba(124, 58, 237, 0.1); border-left-color: var(--bs-primary); }
+  .nav-link-sidebar i { font-size: 1.1rem; }
+  .main-content { flex-grow: 1; margin-left: 260px; padding: 2rem; min-height: 100vh; }
+  @media (max-width: 991px) { .sidebar { transform: translateX(-100%); } .sidebar.show { transform: translateX(0); } .main-content { margin-left: 0; padding: 1rem; } }
+  
+  .dashboard-card { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.02); padding: 1.5rem; height: 100%; }
+  .stat-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background: rgba(124, 58, 237, 0.1); color: var(--bs-primary); margin-bottom: 1rem; }
+  
+  .session-card { border: 1px solid var(--bs-border-color); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; background: var(--bs-body-bg); display: flex; align-items: center; gap: 1.5rem; transition: 0.2s; }
+  .session-card:hover { box-shadow: 0 4px 6px rgba(0,0,0,0.05); border-color: var(--bs-primary); }
+  .session-date { text-align: center; min-width: 70px; padding-right: 1.5rem; border-right: 1px solid var(--bs-border-color); }
+  .session-date .day { font-size: 1.5rem; font-weight: 700; color: var(--bs-primary); line-height: 1; }
+  .session-date .month { font-size: 0.8rem; text-transform: uppercase; color: #64748b; font-weight: 600; }
+  .session-info { flex-grow: 1; }
+  .session-info h5 { margin-bottom: 0.25rem; font-weight: 600; font-size: 1.05rem; }
+  .session-meta { font-size: 0.85rem; color: #64748b; display: flex; gap: 1rem; flex-wrap: wrap; }
+  
+  .view-section { display: none; }
+  .view-section.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  
+  .badge-admin { background: rgba(16, 185, 129, 0.1); color: #059669; border: 1px solid rgba(16, 185, 129, 0.2); padding: .2rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 600; }
+  .badge-rep { background: rgba(59, 130, 246, 0.1); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.2); padding: .2rem .7rem; border-radius: 999px; font-size: .78rem; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="app-wrapper">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <a href="#" class="sidebar-brand" data-view="seances">
+      <i class="bi bi-mortarboard-fill"></i>
+      <span>Tutorat</span>
+    </a>
+    <div class="sidebar-nav">
+      <a class="nav-link-sidebar active" data-view="seances"><i class="bi bi-calendar-event"></i> Séances</a>
+      <a class="nav-link-sidebar" data-view="tuteurs"><i class="bi bi-people"></i> Répétiteurs</a>
+      <a class="nav-link-sidebar" data-view="documents"><i class="bi bi-file-earmark-text"></i> Documents</a>
+      
+      <!-- Boutons cachés qui apparaissent selon le rôle -->
+      <a class="nav-link-sidebar" data-view="admin" id="nav-admin" hidden><i class="bi bi-shield-lock"></i> Administration</a>
+      <a class="nav-link-sidebar" data-view="repetiteur" id="nav-rep" hidden><i class="bi bi-person-workspace"></i> Espace Répétiteur</a>
+      
+      <a class="nav-link-sidebar" data-view="settings"><i class="bi bi-gear"></i> Paramètres</a>
+    </div>
+
+    <!-- Bouton d'aide en bas -->
+    <div class="p-3 mt-auto border-top border-secondary border-opacity-25">
+      <button class="btn btn-outline-light w-100 d-flex align-items-center justify-content-center gap-2" id="helpBtn">
+        <i class="bi bi-question-circle"></i> Aide
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom d-lg-none">
+      <h4 class="mb-0 fw-bold">Tutorat</h4>
+      <button class="btn btn-outline-secondary btn-sm" id="menuToggle"><i class="bi bi-list"></i></button>
+    </div>
+
+    <!-- ================= VUE SÉANCES (PUBLIC) ================= -->
+    <section class="view-section active" id="view-seances">
+      <h2 class="fw-bold mb-4">Séances de répétition</h2>
+      <div class="row" id="seancesList"></div>
+    </section>
+
+    <!-- ================= VUE RÉPÉTITEURS (PUBLIC) ================= -->
+    <section class="view-section" id="view-tuteurs">
+      <h2 class="fw-bold mb-4">Nos Répétiteurs</h2>
+      <div class="row g-3" id="tuteursList"></div>
+    </section>
+
+    <!-- ================= VUE DOCUMENTS (PUBLIC) ================= -->
+    <section class="view-section" id="view-documents">
+      <h2 class="fw-bold mb-4">Documents de cours & exercices</h2>
+      <div class="row g-3" id="documentsList"></div>
+    </section>
+
+    <!-- ================= VUE ADMINISTRATION ================= -->
+    <section class="view-section" id="view-admin">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold mb-1">Tableau de bord</h2>
+        <span class="badge-admin"><i class="bi bi-check-circle-fill me-1"></i> Administrateur</span>
+      </div>
+
+      <!-- Cartes de statistiques -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="dashboard-card d-flex align-items-center gap-3">
+            <div class="stat-icon mb-0" style="background: rgba(124, 58, 237, 0.1); color: #7c3aed;"><i class="bi bi-calendar-event"></i></div>
+            <div>
+              <h3 class="fw-bold mb-0" id="stat-seances">-</h3>
+              <small class="text-muted">Séances</small>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="dashboard-card d-flex align-items-center gap-3">
+            <div class="stat-icon mb-0" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6;"><i class="bi bi-people"></i></div>
+            <div>
+              <h3 class="fw-bold mb-0" id="stat-tuteurs">-</h3>
+              <small class="text-muted">Répétiteurs</small>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="dashboard-card d-flex align-items-center gap-3">
+            <div class="stat-icon mb-0" style="background: rgba(16, 185, 129, 0.1); color: #10b981;"><i class="bi bi-person-check"></i></div>
+            <div>
+              <h3 class="fw-bold mb-0" id="stat-etudiants">-</h3>
+              <small class="text-muted">Étudiants uniques</small>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="dashboard-card d-flex align-items-center gap-3">
+            <div class="stat-icon mb-0" style="background: rgba(245, 158, 11, 0.1); color: #f59e0b;"><i class="bi bi-check2-circle"></i></div>
+            <div>
+              <h3 class="fw-bold mb-0" id="stat-presences">-</h3>
+              <small class="text-muted">Présences totales</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Graphique Admin -->
+      <div class="dashboard-card mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>Évolution des présences</h5>
+          <button class="btn btn-sm btn-outline-danger" onclick="resetGraph('admin')"><i class="bi bi-trash me-1"></i> Réinitialiser</button>
+        </div>
+        <canvas id="chart-admin" height="80"></canvas>
+        <div class="small text-muted mt-2 text-center">Cliquez sur un point du graphique pour voir la liste des présents et exporter en JSON.</div>
+      </div>
+
+      <!-- Créer Séance -->
+      <div class="dashboard-card mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle me-2 text-primary"></i>Créer une séance</h5>
+        <form id="createSeanceForm">
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label small">Titre</label><input type="text" class="form-control" id="s_titre" required></div>
+            <div class="col-md-3"><label class="form-label small">Matière</label><select class="form-select" id="s_matiere" required></select></div>
+            <div class="col-md-3"><label class="form-label small">Répétiteur</label><select class="form-select" id="s_tuteur" required></select></div>
+            <div class="col-md-4"><label class="form-label small">Date</label><input type="date" class="form-control" id="s_date" required></div>
+            <div class="col-md-4"><label class="form-label small">Début</label><input type="time" class="form-control" id="s_debut" required></div>
+            <div class="col-md-4"><label class="form-label small">Fin</label><input type="time" class="form-control" id="s_fin" required></div>
+            <div class="col-12"><label class="form-label small">Lien Google Meet</label><input type="url" class="form-control" id="s_lien" required></div>
+            <div class="col-12 text-end"><button type="submit" class="btn btn-primary">Créer la séance</button></div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Liste Séances Admin -->
+      <div class="dashboard-card mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-list-task me-2 text-primary"></i>Gérer les séances</h5>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead><tr><th>Date</th><th>Titre</th><th>Matière</th><th class="text-end">Actions</th></tr></thead>
+            <tbody id="adminSeancesList"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Ajouter Tuteur -->
+      <div class="dashboard-card">
+        <h5 class="fw-bold mb-3"><i class="bi bi-person-plus me-2 text-primary"></i>Ajouter un répétiteur</h5>
+        <form id="addTuteurForm">
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label small">Nom complet</label><input type="text" class="form-control" id="t_nom" required></div>
+            <div class="col-md-6"><label class="form-label small">Niveau</label><select class="form-select" id="t_niveau" required><option value="L2">L2</option><option value="L3">L3</option></select></div>
+            <div class="col-12"><label class="form-label small">Matières</label><div class="d-flex gap-3 flex-wrap" id="t_matieres_container"></div></div>
+            <div class="col-12 text-end"><button type="submit" class="btn btn-primary">Ajouter</button></div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Liste des répétiteurs (Admin) -->
+      <div class="dashboard-card mt-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-people me-2 text-primary"></i>Liste des répétiteurs</h5>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead><tr><th>Nom</th><th>Niveau</th><th>Matières</th><th class="text-end">Actions</th></tr></thead>
+            <tbody id="adminTuteursList"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VUE ESPACE RÉPÉTITEUR ================= -->
+    <section class="view-section" id="view-repetiteur">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold mb-1">Espace Répétiteur</h2>
+        <span class="badge-rep"><i class="bi bi-person-badge-fill me-1"></i> Répétiteur</span>
+      </div>
+
+      <!-- Cartes de statistiques (Répétiteur) -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="dashboard-card d-flex align-items-center gap-3">
+            <div class="stat-icon mb-0" style="background: rgba(124, 58, 237, 0.1); color: #7c3aed;"><i class="bi bi-calendar-event"></i></div>
+            <div>
+              <h3 class="fw-bold mb-0" id="rep-stat-seances">-</h3>
+              <small class="text-muted">Séances</small>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="dashboard-card d-flex align-items-center gap-3">
+            <div class="stat-icon mb-0" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6;"><i class="bi bi-people"></i></div>
+            <div>
+              <h3 class="fw-bold mb-0" id="rep-stat-tuteurs">-</h3>
+              <small class="text-muted">Répétiteurs</small>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="dashboard-card d-flex align-items-center gap-3">
+            <div class="stat-icon mb-0" style="background: rgba(16, 185, 129, 0.1); color: #10b981;"><i class="bi bi-person-check"></i></div>
+            <div>
+              <h3 class="fw-bold mb-0" id="rep-stat-etudiants">-</h3>
+              <small class="text-muted">Étudiants uniques</small>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="dashboard-card d-flex align-items-center gap-3">
+            <div class="stat-icon mb-0" style="background: rgba(245, 158, 11, 0.1); color: #f59e0b;"><i class="bi bi-check2-circle"></i></div>
+            <div>
+              <h3 class="fw-bold mb-0" id="rep-stat-presences">-</h3>
+              <small class="text-muted">Présences totales</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Graphique Rep -->
+      <div class="dashboard-card mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>Évolution des présences</h5>
+          <button class="btn btn-sm btn-outline-danger" onclick="resetGraph('rep')"><i class="bi bi-trash me-1"></i> Réinitialiser</button>
+        </div>
+        <canvas id="chart-rep" height="80"></canvas>
+        <div class="small text-muted mt-2 text-center">Cliquez sur un point pour voir les présents et exporter en JSON.</div>
+      </div>
+
+      <!-- Upload Doc Rep -->
+      <div class="dashboard-card mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-cloud-upload me-2 text-primary"></i>Ajouter un document</h5>
+        <form id="uploadDocFormRep">
+          <div class="row g-3">
+            <div class="col-md-5"><label class="form-label small">Titre</label><input type="text" class="form-control" id="rd_titre" required></div>
+            <div class="col-md-3"><label class="form-label small">Type</label><select class="form-select" id="rd_type" required><option value="cours">Cours</option><option value="exercice">Exercice</option><option value="corrige">Corrigé</option></select></div>
+            <div class="col-md-4"><label class="form-label small">Matière</label><select class="form-select" id="rd_matiere" required></select></div>
+            <div class="col-12"><label class="form-label small">Fichier PDF</label><input type="file" class="form-control" id="rd_file" accept="application/pdf" required></div>
+            <div class="col-12 text-end"><button type="submit" class="btn btn-primary">Uploader</button></div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Séances Rep -->
+      <div class="dashboard-card">
+        <h5 class="fw-bold mb-3"><i class="bi bi-calendar-check me-2 text-primary"></i>Suivi global des séances</h5>
+        <ul class="nav nav-tabs mb-3" id="repTabs" role="tablist">
+          <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#upcoming">À venir</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#past">Déjà faites</button></li>
+        </ul>
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="upcoming"><div id="repUpcomingList"></div></div>
+          <div class="tab-pane fade" id="past"><div id="repPastList"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VUE PARAMÈTRES ================= -->
+    <section class="view-section" id="view-settings">
+      <h2 class="fw-bold mb-4">Paramètres</h2>
+      
+      <div class="dashboard-card mb-4">
+        <h5 class="fw-bold mb-3"><i class="bi bi-palette me-2 text-primary"></i>Apparence</h5>
+        <select class="form-select w-auto" id="themeSelect"><option value="light">Clair</option><option value="dark">Sombre</option></select>
+      </div>
+
+      <div class="dashboard-card mb-4" id="accessCardAdmin">
+        <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock me-2 text-primary"></i>Accès Administrateur</h5>
+        <div class="row g-2">
+          <div class="col-md-8">
+            <div class="input-group">
+              <input type="password" class="form-control" id="adminCode" placeholder="Code Admin">
+              <button class="btn btn-outline-secondary toggle-password" type="button" data-target="adminCode" aria-label="Afficher le code">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+          <div class="col-md-4"><button class="btn btn-primary w-100" id="adminUnlockBtn">Déverrouiller</button></div>
+        </div>
+        <div class="small text-danger mt-2" id="adminMsg"></div>
+      </div>
+
+      <div class="dashboard-card mb-4" id="accessCardRep">
+        <h5 class="fw-bold mb-3"><i class="bi bi-person-workspace me-2 text-primary"></i>Accès Répétiteur</h5>
+        <div class="row g-2">
+          <div class="col-md-8">
+            <div class="input-group">
+              <input type="password" class="form-control" id="repCode" placeholder="Code Répétiteur">
+              <button class="btn btn-outline-secondary toggle-password" type="button" data-target="repCode" aria-label="Afficher le code">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+          <div class="col-md-4"><button class="btn btn-primary w-100" id="repUnlockBtn">Déverrouiller</button></div>
+        </div>
+        <div class="small text-danger mt-2" id="repMsg"></div>
+      </div>
+
+      <div class="dashboard-card" id="lockCard" hidden>
+        <h5 class="fw-bold mb-3 text-success"><i class="bi bi-shield-check me-2"></i>Session active</h5>
+        <button class="btn btn-outline-danger" id="lockBtn"><i class="bi bi-box-arrow-right me-1"></i> Se déconnecter</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- MODALS -->
+<div class="modal fade" id="joinModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Rejoindre la séance</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <p class="text-muted small">Entrez votre prénom pour confirmer votre présence.</p>
+        <input type="text" class="form-control mb-3" id="joinName" placeholder="Votre prénom">
+        <div class="small text-danger" id="joinError"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="button" class="btn btn-primary" id="joinConfirmBtn">Rejoindre</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL LISTE DES PRÉSENTS (avec bouton export JSON) -->
+<div class="modal fade" id="presenceListModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Liste des présents</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="presenceListBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-primary" id="exportPresenceBtn">
+          <i class="bi bi-download me-1"></i> Exporter JSON
+        </button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fermer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDITER SÉANCE -->
+<div class="modal fade" id="editSeanceModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Modifier la séance</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <form id="editSeanceForm">
+          <input type="hidden" id="es_id">
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label small">Titre</label><input type="text" class="form-control" id="es_titre" required></div>
+            <div class="col-md-3"><label class="form-label small">Matière</label><select class="form-select" id="es_matiere" required></select></div>
+            <div class="col-md-3"><label class="form-label small">Répétiteur</label><select class="form-select" id="es_tuteur" required></select></div>
+            <div class="col-md-4"><label class="form-label small">Date</label><input type="date" class="form-control" id="es_date" required></div>
+            <div class="col-md-4"><label class="form-label small">Début</label><input type="time" class="form-control" id="es_debut" required></div>
+            <div class="col-md-4"><label class="form-label small">Fin</label><input type="time" class="form-control" id="es_fin" required></div>
+            <div class="col-12"><label class="form-label small">Lien Google Meet</label><input type="url" class="form-control" id="es_lien" required></div>
+            <div class="col-12 text-end"><button type="submit" class="btn btn-primary">Enregistrer les modifications</button></div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDITER RÉPÉTITEUR -->
+<div class="modal fade" id="editTuteurModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">Modifier le répétiteur</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <form id="editTuteurForm">
+          <input type="hidden" id="et_id">
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label small">Nom complet</label><input type="text" class="form-control" id="et_nom" required></div>
+            <div class="col-md-6"><label class="form-label small">Niveau</label><select class="form-select" id="et_niveau" required><option value="L2">L2</option><option value="L3">L3</option></select></div>
+            <div class="col-12"><label class="form-label small">Matières</label><div class="d-flex gap-3 flex-wrap" id="et_matieres_container"></div></div>
+            <div class="col-12 text-end"><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BILAN -->
+<div class="modal fade" id="bilanModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-journal-text me-2 text-primary"></i>Rédiger un bilan de séance</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="bilanForm">
+          <input type="hidden" id="b_seance_id">
+          <input type="hidden" id="b_tuteur_id">
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Notions vues / Chapitres abordés</label>
+            <textarea class="form-control" id="b_notions" rows="3" required placeholder="Ex: Révision des intégrales, exercices 1 à 5..."></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Difficultés rencontrées par les étudiants</label>
+            <textarea class="form-control" id="b_difficultes" rows="2" placeholder="Ex: Difficulté à comprendre le changement de variable..."></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Recommandations pour la suite</label>
+            <textarea class="form-control" id="b_recos" rows="2" placeholder="Ex: Revoir absolument les théorèmes de base..."></textarea>
+          </div>
+          <div class="text-end">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Enregistrer le bilan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TUTO -->
+<div class="modal fade" id="helpModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title"><i class="bi bi-info-circle me-2"></i>Bienvenue sur Tutorat</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-calendar-event me-2"></i>Les Séances</h6>
+        <p class="small text-muted mb-4">Retrouvez ici toutes les répétitions à venir. Cliquez sur <strong>Rejoindre</strong>, entrez votre prénom (pour valider votre présence), et vous serez redirigé vers la salle virtuelle.</p>
+
+        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-file-earmark-text me-2"></i>Les Documents</h6>
+        <p class="small text-muted mb-4">Consultez et téléchargez les cours, exercices et corrigés mis à disposition par l'équipe pédagogique.</p>
+
+        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-shield-lock me-2"></i>Espace sécurisé</h6>
+        <p class="small text-muted mb-0">Les onglets <strong>Administration</strong> et <strong>Espace Répétiteur</strong> sont réservés aux encadrants et protégés par un code d'accès.</p>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">J'ai compris !</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(function() {
+  const API_URL = 'https://tutorat-backend-g8se.onrender.com'; 
+
+  let adminToken = sessionStorage.getItem('tutorat_token');
+  let repToken = sessionStorage.getItem('tutorat_rep_token');
+  let charts = { admin: null, rep: null };
+  let currentSeanceId = null;
+  let currentDataStats = [];
+  let currentPresenceExport = null;
+
+  const $ = id => document.getElementById(id);
+  const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+  // --- OUTILS DE DATE (référence Abidjan UTC+0) ---
+  function getTodayAbidjanISO() {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Abidjan',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  }
+
+  function formatDateFR(dateStr) {
+    if (!dateStr) return '';
+    const [y, m, d] = dateStr.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function formatDateShort(dateStr) {
+    if (!dateStr) return { day: '--', month: '---' };
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const localDate = new Date(y, m - 1, d);
+    const day = String(d).padStart(2, '0');
+    const month = localDate.toLocaleString('fr', { month: 'short' }).replace('.', '');
+    return { day, month };
+  }
+
+  // --- NAVIGATION ---
+  window.switchView = function(view) {
+    document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-link-sidebar').forEach(v => v.classList.remove('active'));
+    if($('view-' + view)) $('view-' + view).classList.add('active');
+    const navLink = document.querySelector(`.nav-link-sidebar[data-view="${view}"]`);
+    if(navLink) navLink.classList.add('active');
+    $('sidebar').classList.remove('show');
+
+    if (view === 'seances') loadSeances();
+    if (view === 'tuteurs') loadTuteurs();
+    if (view === 'documents') loadDocuments();
+    if (view === 'admin') loadAdminDashboard();
+    if (view === 'repetiteur') loadRepDashboard();
+  }
+
+  // --- THEME ---
+  const savedTheme = localStorage.getItem('tutorat_theme') || 'light';
+  document.documentElement.setAttribute('data-bs-theme', savedTheme);
+  $('themeSelect').value = savedTheme;
+  $('themeSelect').addEventListener('change', e => {
+    document.documentElement.setAttribute('data-bs-theme', e.target.value);
+    localStorage.setItem('tutorat_theme', e.target.value);
+  });
+
+  // --- AUTH & UI ---
+  function updateAuthUI() {
+    $('nav-admin').hidden = !adminToken;
+    $('nav-rep').hidden = !repToken && !adminToken;
+    $('accessCardAdmin').hidden = !!adminToken;
+    $('accessCardRep').hidden = !!repToken || !!adminToken;
+    $('lockCard').hidden = !adminToken && !repToken;
+  }
+
+  $('adminUnlockBtn').addEventListener('click', async () => {
+    const code = $('adminCode').value;
+    $('adminMsg').textContent = 'Vérification...';
+    try {
+      const res = await fetch(`${API_URL}/api/admin/stats-presences`, { headers: { 'Authorization': `Bearer ${code}` } });
+      if (res.ok) {
+        adminToken = code; sessionStorage.setItem('tutorat_token', code);
+        $('adminCode').value = ''; $('adminMsg').textContent = ''; updateAuthUI(); switchView('admin');
+      } else { $('adminMsg').textContent = 'Code incorrect.'; }
+    } catch(e) { $('adminMsg').textContent = 'Erreur serveur.'; }
+  });
+
+  $('repUnlockBtn').addEventListener('click', async () => {
+    const code = $('repCode').value;
+    $('repMsg').textContent = 'Vérification...';
+    try {
+      const res = await fetch(`${API_URL}/api/admin/stats-presences`, { headers: { 'Authorization': `Bearer ${code}` } });
+      if (res.ok) {
+        repToken = code; sessionStorage.setItem('tutorat_rep_token', code);
+        $('repCode').value = ''; $('repMsg').textContent = ''; updateAuthUI(); switchView('repetiteur');
+      } else { $('repMsg').textContent = 'Code incorrect.'; }
+    } catch(e) { $('repMsg').textContent = 'Erreur serveur.'; }
+  });
+
+  $('lockBtn').addEventListener('click', () => {
+    adminToken = null; repToken = null;
+    sessionStorage.removeItem('tutorat_token');
+    sessionStorage.removeItem('tutorat_rep_token');
+    updateAuthUI(); switchView('settings');
+  });
+
+  // --- CHARGEMENT DES DONNÉES PUBLIQUES ---
+  async function loadSeances() {
+    const list = $('seancesList');
+    list.innerHTML = '<div class="col-12 text-muted py-3">Chargement...</div>';
+    try {
+      const res = await fetch(`${API_URL}/api/seances`);
+      const data = await res.json();
+
+      const today = getTodayAbidjanISO();
+      const seancesFutures = data.filter(s => s.date_seance >= today);
+
+      if (!seancesFutures.length) {
+        return list.innerHTML = '<div class="col-12 text-muted">Aucune séance prévue pour le moment.</div>';
+      }
+
+      list.innerHTML = seancesFutures.map(s => {
+        const { day, month } = formatDateShort(s.date_seance);
+        const nomTuteur = s.tuteurs ? escapeHtml(s.tuteurs.nom_complet) : '<span class="text-warning">Non assigné</span>';
+        const nomMatiere = s.matieres ? escapeHtml(s.matieres.nom) : 'Inconnue';
+
+        return `
+          <div class="col-12 col-lg-6">
+            <div class="session-card">
+              <div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div>
+              <div class="session-info">
+                <h5>${escapeHtml(s.titre)}</h5>
+                <div class="session-meta mb-2">
+                  <span><i class="bi bi-book"></i> ${nomMatiere}</span>
+                  <span><i class="bi bi-person"></i> ${nomTuteur}</span>
+                  <span><i class="bi bi-clock"></i> ${s.heure_debut.substring(0,5)} - ${s.heure_fin.substring(0,5)}</span>
+                </div>
+              </div>
+              <div><button class="btn btn-primary btn-sm" onclick="openJoinModal(${s.id})"><i class="bi bi-camera-video"></i> Rejoindre</button></div>
+            </div>
+          </div>`;
+      }).join('');
+    } catch(e) {
+      console.error(e);
+      list.innerHTML = '<div class="text-danger">Erreur de chargement.</div>';
+    }
+  }
+
+  async function loadTuteurs() {
+    const list = $('tuteursList');
+    list.innerHTML = '<div class="col-12 text-muted py-3">Chargement...</div>';
+    try {
+      const res = await fetch(`${API_URL}/api/tuteurs`);
+      const data = await res.json();
+      list.innerHTML = data.map(t => `
+        <div class="col-md-6 col-lg-4">
+          <div class="dashboard-card text-center">
+            <div class="stat-icon mx-auto"><i class="bi bi-person-badge"></i></div>
+            <h5 class="fw-bold mb-1">${escapeHtml(t.nom_complet)}</h5>
+            <span class="badge bg-secondary mb-3">${escapeHtml(t.niveau)}</span>
+            <div class="small text-muted">${t.tuteur_matieres.map(tm => escapeHtml(tm.matieres.nom)).join(' · ')}</div>
+          </div>
+        </div>`).join('');
+    } catch(e) { list.innerHTML = '<div class="text-danger">Erreur.</div>'; }
+  }
+
+  async function loadDocuments() {
+    const list = $('documentsList');
+    list.innerHTML = '<div class="col-12 text-muted py-3">Chargement...</div>';
+    try {
+      const res = await fetch(`${API_URL}/api/documents`);
+      const data = await res.json();
+      if (!data.length) return list.innerHTML = '<div class="col-12 text-muted">Aucun document disponible.</div>';
+      
+      const badges = { cours: 'bg-primary', exercice: 'bg-success', corrige: 'bg-warning text-dark' };
+      const isStaff = adminToken || repToken;
+
+      list.innerHTML = data.map(d => `
+        <div class="col-md-6 col-lg-4">
+          <div class="dashboard-card d-flex flex-column h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <span class="badge ${badges[d.type_doc] || 'bg-secondary'}">${d.type_doc.toUpperCase()}</span>
+              <small class="text-muted">${new Date(d.date_upload).toLocaleDateString('fr-FR')}</small>
+            </div>
+            <h5 class="fw-bold mb-1">${escapeHtml(d.titre)}</h5>
+            <p class="small text-muted mb-3">Matière : ${escapeHtml(d.matieres.nom)}</p>
+            
+            <div class="mt-auto">
+              <a href="${d.fichier_url}" target="_blank" class="btn btn-outline-primary btn-sm w-100 mb-2"><i class="bi bi-download me-1"></i> Ouvrir le PDF</a>
+              ${isStaff ? `<button class="btn btn-outline-danger btn-sm w-100" onclick="deleteDocument(${d.id})"><i class="bi bi-trash me-1"></i> Supprimer</button>` : ''}
+            </div>
+          </div>
+        </div>`).join('');
+    } catch(e) { list.innerHTML = '<div class="text-danger">Erreur.</div>'; }
+  }
+
+  // --- MODAL REJOINDRE ---
+  const joinModal = new bootstrap.Modal($('joinModal'));
+  window.openJoinModal = function(id) {
+    currentSeanceId = id;
+    $('joinName').value = ''; $('joinError').textContent = ''; joinModal.show();
+  };
+  $('joinConfirmBtn').addEventListener('click', async () => {
+    const prenom = $('joinName').value.trim();
+    if (!prenom) return $('joinError').textContent = 'Prénom requis.';
+    
+    $('joinConfirmBtn').disabled = true;
+    try {
+      const res = await fetch(`${API_URL}/api/seances/${currentSeanceId}/rejoindre`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prenom })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      joinModal.hide();
+      window.open(data.lien_meet, '_blank');
+    } catch(e) { $('joinError').textContent = e.message; }
+    finally { $('joinConfirmBtn').disabled = false; }
+  });
+
+  // --- DASHBOARD ADMIN ---
+  async function loadAdminDashboard() {
+    if (!adminToken) return;
+    await loadForms();
+    await fetchStatsAndDraw('admin');
+    await loadAdminSeances();
+    await loadAdminTuteursList();
+    await loadGlobalStats(); 
+  }
+
+  async function loadAdminTuteursList() {
+    const tbody = $('adminTuteursList');
+    if(!tbody) return;
+    try {
+      const res = await fetch(`${API_URL}/api/tuteurs`);
+      const data = await res.json();
+      tbody.innerHTML = data.map(t => `
+        <tr>
+          <td class="fw-semibold">${escapeHtml(t.nom_complet)}</td>
+          <td><span class="badge bg-secondary">${escapeHtml(t.niveau)}</span></td>
+          <td>${t.tuteur_matieres.map(tm => escapeHtml(tm.matieres.nom)).join(' · ')}</td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-primary me-1" onclick='openEditTuteurModal(${JSON.stringify(t)})'><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteTuteur(${t.id})"><i class="bi bi-trash"></i></button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="4" class="text-muted">Aucun répétiteur.</td></tr>';
+    } catch(e) { tbody.innerHTML = '<tr><td colspan="4" class="text-danger">Erreur.</td></tr>'; }
+  }
+
+  window.deleteTuteur = async function(id) {
+    if (!confirm('Supprimer ce répétiteur ?')) return;
+    try {
+      await fetch(`${API_URL}/api/admin/tuteurs/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${adminToken}` } });
+      loadAdminTuteursList();
+      loadForms(); 
+    } catch(e) { alert('Erreur.'); }
+  };
+
+  async function loadGlobalStats() {
+    try {
+      const res = await fetch(`${API_URL}/api/admin/stats-globales`, {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      const data = await res.json();
+      
+      if (res.ok) {
+        $('stat-seances').textContent = data.total_seances;
+        $('stat-tuteurs').textContent = data.total_tuteurs;
+        $('stat-etudiants').textContent = data.total_etudiants_uniques;
+        $('stat-presences').textContent = data.total_presences;
+      }
+    } catch(e) { console.error('Erreur stats globales', e); }
+  }
+
+  async function loadForms() {
+    const [resM, resT] = await Promise.all([ fetch(`${API_URL}/api/matieres`), fetch(`${API_URL}/api/tuteurs`) ]);
+    const matieres = await resM.json();
+    const tuteurs = await resT.json();
+
+    $('s_matiere').innerHTML = '<option value="">Sélectionner...</option>' + matieres.map(m => `<option value="${m.id}">${escapeHtml(m.nom)}</option>`).join('');
+    $('s_tuteur').innerHTML = '<option value="">Sélectionner...</option>' + tuteurs.map(t => `<option value="${t.id}">${escapeHtml(t.nom_complet)}</option>`).join('');
+    
+    $('t_matieres_container').innerHTML = matieres.map(m => `
+      <div class="form-check"><input class="form-check-input" type="checkbox" value="${m.id}" id="mat_${m.id}"><label class="form-check-label" for="mat_${m.id}">${escapeHtml(m.nom)}</label></div>
+    `).join('');
+    
+    if($('rd_matiere')) $('rd_matiere').innerHTML = matieres.map(m => `<option value="${m.id}">${escapeHtml(m.nom)}</option>`).join('');
+  }
+
+  async function fetchStatsAndDraw(role) {
+    try {
+      const token = role === 'admin' ? adminToken : (repToken || adminToken);
+      const res = await fetch(`${API_URL}/api/admin/stats-presences`, { headers: { 'Authorization': `Bearer ${token}` } });
+      currentDataStats = await res.json();
+      drawChart(`chart-${role}`, role);
+    } catch(e) { console.error(e); }
+  }
+
+  function drawChart(canvasId, role) {
+    const ctx = $(canvasId).getContext('2d');
+    if (charts[role]) charts[role].destroy();
+
+    const matieres = {};
+    const labels = [];
+    
+    currentDataStats.sort((a,b) => a.date_seance.localeCompare(b.date_seance)).forEach(s => {
+      const dateStr = formatDateFR(s.date_seance).substring(0, 5);
+      if (!labels.includes(dateStr)) labels.push(dateStr);
+      const mNom = s.matieres.nom;
+      if (!matieres[mNom]) matieres[mNom] = {};
+      matieres[mNom][dateStr] = (matieres[mNom][dateStr] || 0) + s.presences.length;
+    });
+
+    const colors = ['#7c3aed', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'];
+    const datasets = Object.keys(matieres).map((nom, i) => ({
+      label: nom,
+      data: labels.map(l => matieres[nom][l] || 0),
+      borderColor: colors[i % colors.length],
+      backgroundColor: colors[i % colors.length] + '20',
+      tension: 0.4, fill: true, pointRadius: 5, pointHoverRadius: 8
+    }));
+
+    charts[role] = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom' } },
+        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+        onClick: (e, activeElements) => {
+          if (activeElements.length > 0) {
+            const idx = activeElements[0].index;
+            const dateStr = labels[idx];
+            showPresenceList(dateStr);
+          }
+        }
+      }
+    });
+  }
+
+  // --- MODALE LISTE DES PRÉSENTS + EXPORT JSON ---
+  window.showPresenceList = function(dateStr) {
+    const matchs = currentDataStats.filter(s => {
+      const d = formatDateFR(s.date_seance).substring(0, 5);
+      return d === dateStr;
+    });
+
+    // Préparation des données pour l'export JSON
+    currentPresenceExport = {
+      date: dateStr,
+      seances: matchs.map(s => ({
+        id: s.id,
+        titre: s.titre,
+        matiere: s.matieres?.nom || '',
+        date_seance: s.date_seance,
+        presents: (s.presences || []).map(p => p.etudiant_prenom)
+      }))
+    };
+    
+    let html = '';
+    matchs.forEach(s => {
+      if (s.presences && s.presences.length > 0) {
+        html += `<h6 class="fw-bold mt-2">${escapeHtml(s.titre)} (${escapeHtml(s.matieres.nom)}) :</h6><ul>`;
+        s.presences.forEach(p => html += `<li>${escapeHtml(p.etudiant_prenom)}</li>`);
+        html += `</ul>`;
+      }
+    });
+    
+    $('presenceListBody').innerHTML = html || '<p class="text-muted">Aucune présence enregistrée ce jour-là.</p>';
+
+    // Activer/désactiver le bouton d'export selon la présence de données
+    const total = currentPresenceExport.seances.reduce((acc, s) => acc + s.presents.length, 0);
+    $('exportPresenceBtn').disabled = (total === 0);
+
+    new bootstrap.Modal($('presenceListModal')).show();
+  };
+
+  // Bouton "Exporter JSON" dans la modale des présents
+  document.getElementById('exportPresenceBtn').addEventListener('click', () => {
+    if (!currentPresenceExport) return alert('Aucune donnée à exporter.');
+    const safeDate = (currentPresenceExport.date || '').replace('/', '-');
+    downloadJson(currentPresenceExport, `presences_${safeDate}.json`);
+  });
+
+  window.resetGraph = async function(role) {
+    if (!confirm('Voulez-vous vraiment vider le graphique ? Toutes les données de présence seront effacées.')) return;
+    
+    const token = role === 'admin' ? adminToken : (repToken || adminToken);
+    
+    try {
+      const res = await fetch(`${API_URL}/api/admin/presences/reset`, { 
+        method: 'DELETE', 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
+      
+      if (res.ok) { 
+        alert('Graphique réinitialisé.'); 
+        fetchStatsAndDraw(role); 
+        if(role === 'admin') loadGlobalStats();
+        else loadGlobalStatsRep();
+      } else {
+        alert('Erreur lors de la réinitialisation.');
+      }
+    } catch(e) { 
+      alert('Erreur réseau.'); 
+    }
+  };
+
+  async function loadAdminSeances() {
+    const tbody = $('adminSeancesList');
+    if(!tbody) return;
+    try {
+      const res = await fetch(`${API_URL}/api/admin/seances`, {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
+      const data = await res.json();
+      
+      window.adminSeancesData = data; 
+
+      tbody.innerHTML = data.map(s => `
+        <tr>
+          <td>${formatDateFR(s.date_seance)}</td>
+          <td class="fw-semibold">${escapeHtml(s.titre)}</td>
+          <td>${escapeHtml(s.matieres.nom)}</td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditSeanceModal(${s.id})" title="Modifier"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteSeance(${s.id})" title="Supprimer"><i class="bi bi-trash"></i></button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="4" class="text-muted">Aucune séance.</td></tr>';
+    } catch(e) { 
+      tbody.innerHTML = '<tr><td colspan="4" class="text-danger">Erreur.</td></tr>'; 
+    }
+  }
+
+  window.deleteSeance = async function(id) {
+    if (!confirm('Supprimer cette séance ?')) return;
+    try {
+      const res = await fetch(`${API_URL}/api/admin/seances/${id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${adminToken}` } });
+      if (res.ok) { loadAdminSeances(); fetchStatsAndDraw('admin'); }
+    } catch(e) { alert('Erreur.'); }
+  };
+
+  // --- FORMULAIRES ---
+  $('createSeanceForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`${API_URL}/api/admin/seances`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+        body: JSON.stringify({
+          titre: $('s_titre').value, matiere_id: $('s_matiere').value, tuteur_id: $('s_tuteur').value,
+          date_seance: $('s_date').value, heure_debut: $('s_debut').value, heure_fin: $('s_fin').value,
+          lien_meet: $('s_lien').value
+        })
+      });
+      if (res.ok) { alert('Séance créée !'); $('createSeanceForm').reset(); loadAdminSeances(); }
+    } catch(e) { alert('Erreur.'); }
+  });
+
+  $('addTuteurForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const matieres = [...document.querySelectorAll('#t_matieres_container input:checked')].map(i => parseInt(i.value));
+    if (!matieres.length) return alert('Sélectionnez au moins une matière.');
+    try {
+      const res = await fetch(`${API_URL}/api/admin/tuteurs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+        body: JSON.stringify({ nom_complet: $('t_nom').value, niveau: $('t_niveau').value, matieres })
+      });
+      if (res.ok) { alert('Répétiteur ajouté !'); $('addTuteurForm').reset(); loadForms(); }
+    } catch(e) { alert('Erreur.'); }
+  });
+
+  // --- DASHBOARD RÉPÉTITEUR ---
+  async function loadRepDashboard() {
+    if (!repToken && !adminToken) return;
+    await loadForms();
+    await fetchStatsAndDraw('rep');
+    await loadRepSeances();
+    await loadGlobalStatsRep();
+  }
+
+  async function loadGlobalStatsRep() {
+    try {
+      const token = repToken || adminToken;
+      const res = await fetch(`${API_URL}/api/admin/stats-globales`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      
+      if (res.ok) {
+        $('rep-stat-seances').textContent = data.total_seances;
+        $('rep-stat-tuteurs').textContent = data.total_tuteurs;
+        $('rep-stat-etudiants').textContent = data.total_etudiants_uniques;
+        $('rep-stat-presences').textContent = data.total_presences;
+      }
+    } catch(e) { console.error(e); }
+  }
+
+  async function loadRepSeances() {
+    try {
+      const res = await fetch(`${API_URL}/api/seances`);
+      const data = await res.json();
+      const today = getTodayAbidjanISO();
+      
+      let upcomingHtml = '', pastHtml = '';
+      
+      data.forEach(s => {
+        const btnBilan = `<button class="btn btn-sm btn-outline-primary" onclick="openBilanModal(${s.id}, ${s.tuteur_id})"><i class="bi bi-journal-text me-1"></i> Bilan</button>`;
+        
+        const item = `
+          <div class="d-flex align-items-center justify-content-between border-bottom py-3">
+            <div>
+              <strong>${escapeHtml(s.titre)}</strong>
+              <div class="small text-muted">${formatDateFR(s.date_seance)} - ${escapeHtml(s.matieres.nom)}</div>
+            </div>
+            <div>
+              ${s.date_seance < today ? btnBilan : ''}
+            </div>
+          </div>`;
+
+        if (s.date_seance >= today) {
+          upcomingHtml += item;
+        } else {
+          pastHtml += item;
+        }
+      });
+      
+      $('repUpcomingList').innerHTML = upcomingHtml || '<p class="text-muted mt-3">Aucune séance à venir.</p>';
+      $('repPastList').innerHTML = pastHtml || '<p class="text-muted mt-3">Aucune séance passée.</p>';
+      
+    } catch(e) {
+      console.error(e);
+      $('repUpcomingList').innerHTML = '<p class="text-danger">Erreur de chargement.</p>';
+      $('repPastList').innerHTML = '';
+    }
+  }
+
+  // --- UPLOAD DE DOCUMENTS (RÉPÉTITEUR) ---
+  $('uploadDocFormRep').addEventListener('submit', async e => {
+    e.preventDefault();
+    const formData = new FormData();
+    formData.append('titre', $('rd_titre').value);
+    formData.append('type_doc', $('rd_type').value);
+    formData.append('matiere_id', $('rd_matiere').value);
+    formData.append('fichier', $('rd_file').files[0]);
+    formData.append('uploadeur_nom', 'Répétiteur');
+    
+    try {
+      const res = await fetch(`${API_URL}/api/admin/documents`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${repToken || adminToken}` },
+        body: formData
+      });
+      if (res.ok) { 
+        alert('Document uploadé !'); 
+        $('uploadDocFormRep').reset(); 
+        loadDocuments();
+      } else { 
+        const err = await res.json(); 
+        alert(err.error); 
+      }
+    } catch(e) { alert('Erreur lors de l\'upload.'); }
+  });
+
+  // --- LOGIQUE MODAL MODIFIER SÉANCE ---
+  let editSeanceModalInstance = null;
+
+  window.openEditSeanceModal = function(id) {
+    const seance = window.adminSeancesData.find(s => s.id === id);
+    if (!seance) return alert('Séance introuvable.');
+
+    $('es_id').value = seance.id;
+    $('es_titre').value = seance.titre;
+    $('es_date').value = seance.date_seance;
+    $('es_debut').value = seance.heure_debut.substring(0,5);
+    $('es_fin').value = seance.heure_fin.substring(0,5);
+    $('es_lien').value = seance.lien_meet || ''; 
+    
+    fetch(`${API_URL}/api/matieres`).then(r=>r.json()).then(mats => {
+      $('es_matiere').innerHTML = mats.map(m => `<option value="${m.id}" ${m.id === seance.matiere_id ? 'selected' : ''}>${escapeHtml(m.nom)}</option>`).join('');
+    });
+    
+    fetch(`${API_URL}/api/tuteurs`).then(r=>r.json()).then(tuts => {
+      $('es_tuteur').innerHTML = tuts.map(t => `<option value="${t.id}" ${t.id === seance.tuteur_id ? 'selected' : ''}>${escapeHtml(t.nom_complet)}</option>`).join('');
+    });
+
+    editSeanceModalInstance = editSeanceModalInstance || new bootstrap.Modal($('editSeanceModal'));
+    editSeanceModalInstance.show();
+  };
+
+  $('editSeanceForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const id = $('es_id').value;
+    try {
+      const res = await fetch(`${API_URL}/api/admin/seances/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+        body: JSON.stringify({
+          titre: $('es_titre').value, 
+          matiere_id: $('es_matiere').value, 
+          tuteur_id: $('es_tuteur').value,
+          date_seance: $('es_date').value, 
+          heure_debut: $('es_debut').value, 
+          heure_fin: $('es_fin').value,
+          lien_meet: $('es_lien').value
+        })
+      });
+      if (res.ok) { 
+        alert('Séance modifiée avec succès !'); 
+        editSeanceModalInstance.hide(); 
+        loadAdminSeances(); 
+      } else { 
+        alert('Erreur lors de la modification.'); 
+      }
+    } catch(e) { alert('Erreur réseau.'); }
+  });
+
+  // --- LOGIQUE BILAN ---
+  let bilanModalInstance = null;
+
+  window.openBilanModal = function(seanceId, tuteurId) {
+    $('b_seance_id').value = seanceId;
+    $('b_tuteur_id').value = tuteurId;
+    $('bilanForm').reset();
+    document.querySelector('#bilanModal .modal-title').innerHTML = `<i class="bi bi-journal-text me-2 text-primary"></i>Rédiger un bilan`;
+    bilanModalInstance = bilanModalInstance || new bootstrap.Modal($('bilanModal'));
+    bilanModalInstance.show();
+  };
+
+  $('bilanForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`${API_URL}/api/admin/bilans`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${repToken || adminToken}` },
+        body: JSON.stringify({
+          seance_id: $('b_seance_id').value,
+          tuteur_id: $('b_tuteur_id').value,
+          notions_vues: $('b_notions').value,
+          difficultes: $('b_difficultes').value,
+          recommandations: $('b_recos').value
+        })
+      });
+      
+      if (res.ok) {
+        alert('Bilan enregistré avec succès !');
+        bilanModalInstance.hide();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Erreur lors de l\'enregistrement.');
+      }
+    } catch(e) { alert('Erreur réseau.'); }
+  });
+
+  // --- LOGIQUE MODAL RÉPÉTITEUR ---
+  let editTuteurModalInstance = null;
+  window.openEditTuteurModal = function(tuteur) {
+    $('et_id').value = tuteur.id;
+    $('et_nom').value = tuteur.nom_complet;
+    $('et_niveau').value = tuteur.niveau;
+    
+    fetch(`${API_URL}/api/matieres`).then(r=>r.json()).then(mats => {
+      const selectedIds = tuteur.tuteur_matieres.map(tm => tm.matiere_id);
+      $('et_matieres_container').innerHTML = mats.map(m => `
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" value="${m.id}" id="et_mat_${m.id}" ${selectedIds.includes(m.id) ? 'checked' : ''}>
+          <label class="form-check-label" for="et_mat_${m.id}">${escapeHtml(m.nom)}</label>
+        </div>
+      `).join('');
+    });
+
+    editTuteurModalInstance = editTuteurModalInstance || new bootstrap.Modal($('editTuteurModal'));
+    editTuteurModalInstance.show();
+  };
+
+  $('editTuteurForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const id = $('et_id').value;
+    const matieres = [...document.querySelectorAll('#et_matieres_container input:checked')].map(i => parseInt(i.value));
+    if (!matieres.length) return alert('Sélectionnez au moins une matière.');
+    
+    try {
+      const res = await fetch(`${API_URL}/api/admin/tuteurs/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+        body: JSON.stringify({ nom_complet: $('et_nom').value, niveau: $('et_niveau').value, matieres })
+      });
+      if (res.ok) { alert('Répétiteur modifié !'); editTuteurModalInstance.hide(); loadAdminTuteursList(); loadForms(); }
+    } catch(e) { alert('Erreur.'); }
+  });
+
+  // --- GESTION DU TUTO ---
+  const helpModal = new bootstrap.Modal(document.getElementById('helpModal'));
+  document.getElementById('helpBtn').addEventListener('click', () => helpModal.show());
+  
+  if (!localStorage.getItem('tutorat_tuto_vu')) {
+    setTimeout(() => helpModal.show(), 1000);
+    localStorage.setItem('tutorat_tuto_vu', 'true');
+  }
+
+  // --- SUPPRIMER UN DOCUMENT ---
+  window.deleteDocument = async function(id) {
+    if (!confirm('Voulez-vous vraiment supprimer ce document ? Cette action est irréversible.')) return;
+    
+    const token = adminToken || repToken;
+    try {
+      const res = await fetch(`${API_URL}/api/admin/documents/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
+      if (res.ok) {
+        alert('Document supprimé avec succès !');
+        loadDocuments();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Erreur lors de la suppression.');
+      }
+    } catch(e) { alert('Erreur réseau.'); }
+  };
+
+  // --- UTILITAIRE EXPORT JSON ---
+  function downloadJson(data, filename) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // --- TOGGLE MOT DE PASSE ---
+  document.querySelectorAll('.toggle-password').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.target;
+      const input = $(targetId);
+      if (!input) return;
+
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.querySelector('i').className = 'bi bi-eye-slash';
+        btn.setAttribute('aria-label', 'Masquer le code');
+      } else {
+        input.type = 'password';
+        btn.querySelector('i').className = 'bi bi-eye';
+        btn.setAttribute('aria-label', 'Afficher le code');
+      }
+    });
+  });
+
+  // --- INITIALISATION ---
+  document.addEventListener('DOMContentLoaded', () => {
+    updateAuthUI();
+    switchView('seances');
+    document.querySelectorAll('.nav-link-sidebar').forEach(link => {
+      link.addEventListener('click', e => { e.preventDefault(); switchView(link.dataset.view); });
+    });
+    $('menuToggle').addEventListener('click', () => $('sidebar').classList.toggle('show'));
+  });
+
+})();
+</script>
+</body>
+</html>
